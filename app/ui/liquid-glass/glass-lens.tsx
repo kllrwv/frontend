@@ -193,6 +193,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     let leaving = false
     let holdTimer = 0
     let graceTimer = 0
+    let releaseTimer = 0
+    let releaseGoal: Box | null = null
     /** The selected highlight, faded out while the glass is apart from it. */
     let fade: Animation | null = null
     let color: Rgb = [0, 0, 0]
@@ -272,7 +274,12 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       }
       return best
     }
+    const clearRelease = () => {
+      clearTimeout(releaseTimer)
+      releaseGoal = null
+    }
     const stop = () => {
+      clearRelease()
       active = false
       press.x = press.v = 0
       apart = leaving = false
@@ -315,7 +322,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           const py = dragY ?? my.x
           const near = nearest(px, py, all)
           if (near && all.length) goal = clampGoal(px, py, all, near, target.r)
-        } else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r } // Let go, it stays where it appeared.
+        } else if (releaseGoal) goal = releaseGoal
+        else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r } // Let go, it stays where it appeared.
         const spring = dragging ? SPRINGS.drag : SPRINGS.slide
         const a = stepSpring(mx, goal.x, spring, dt)
         const b = stepSpring(my, goal.y, spring, dt)
@@ -328,7 +336,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         if (wasTraveling && !traveling && !pressed && !apart && !leaving) engine.light(view, { brief: true })
         wasTraveling = traveling
         // Glass apart from the selection stays clear, on its way out too.
-        const open = pressed || traveling || apart
+        const open = pressed || traveling || apart || releaseGoal !== null
         if (!open || leaving) delete root.dataset.glassTraveling
         else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
         const e = stepSpring(press, open ? 1 : 0, SPRINGS.press, dt)
@@ -340,7 +348,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         const moving = a || b || c || d || e || f || g
         // The lens has landed, and stays for as long as its light does: handed back to the flat
         // highlight sooner, the rest of the light would go out in one frame.
-        if (!moving && !pressed && !apart && !engine.lit(view)) stop()
+        if (!moving && !pressed && !apart && !releaseGoal && !engine.lit(view)) stop()
         return moving
       },
       lens: () => {
@@ -476,6 +484,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         Math.abs(next.h - old.h) < 0.5 &&
         next.r === old.r
       if (same) return
+      clearRelease()
       // Glass that appeared under the press is the selection's lens from here on: it settles.
       if (apart) {
         apart = leaving = false
@@ -561,14 +570,20 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       if (moved && (dragX !== null || dragY !== null) && e.type === 'pointerup') {
         suppressNativeClickUntil = performance.now() + 400
         const near = nearest(dragX ?? mx.x, dragY ?? my.x)
-        if (near && !near.el.querySelector('[data-glass-highlight]')) {
+        if (near && !near.el.querySelector('[data-glass-highlight]') && !near.el.matches(':disabled, [aria-disabled="true"], [data-disabled]')) {
+          releaseGoal = { x: near.x, y: near.y, w: near.w, h: near.h, r: target?.r ?? null }
+          releaseTimer = window.setTimeout(() => {
+            clearRelease()
+            if (apart) leave()
+            engine.wake()
+          }, 10000)
           near.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
           near.el.click()
         } else apart = false // Dragged back over the selected option, the glass settles on it like any dragged lens.
       }
       // Let go where it appeared: the click that follows chooses the option. A press that is
       // cancelled, or one no click follows, chooses nothing.
-      if (apart) {
+      if (apart && !releaseGoal) {
         if (e.type === 'pointercancel') leave()
         else graceTimer = window.setTimeout(leave, GRACE)
       }
@@ -585,7 +600,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
       // A new press ends glass that was on its way out.
-      if (leaving) stop()
+      if (leaving || releaseGoal) stop()
       syncOrientation()
       pressed = true
       finger = e.pointerId
@@ -649,6 +664,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       removeEventListener('pointercancel', onUp)
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
+      clearRelease()
       fade?.cancel()
       root.style.touchAction = touchAction
       syncRef.current = null

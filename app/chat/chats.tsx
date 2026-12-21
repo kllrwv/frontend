@@ -10,12 +10,12 @@ import { readableError, useResource } from "../profile/profile-data";
 import { Verified } from "../ui/verified";
 import type { Post } from "../feed/post-data";
 import { Bubble, type Target } from "./actions";
-import { ImageViewer, MediaPlayer } from "../feed/media-player";
-import { RoundPlayer } from "./round-player";
+import { ChatMedia, type MediaDetails } from "./media";
+import { voiceNote } from "./voice-player";
 import { Composer } from "./composer";
 import "./chats.css";
 type Person = { id: string; name: string; verified: boolean; avatar: boolean; username: string; mine?: boolean; deleted?: boolean; allowed: boolean; last?: number };
-export type Message = { id: number; mine: boolean; seen: boolean; request: string; sent: number; parent?: {mine:boolean; text:string; post?:string; round:boolean}; body: { reply?: number; reactions?: string[]; edited?:boolean; text: string; post?: string; mime?: string; title?: string; round: boolean } };
+export type Message = { id: number; mine: boolean; seen: boolean; request: string; sent: number; localFile?:File; parent?: {mine:boolean; text:string; post?:string; round:boolean}; body: MediaDetails & { reply?: number; reactions?: string[]; edited?:boolean; text: string; post?: string } };
 type Entry = { peer: Person; last: Message; unread: number };
 type Page = { peer: Person; messages: Message[]; more: boolean };
 function Avatar({ user }: { user: Person }) {
@@ -34,13 +34,7 @@ export function Shared({ id }: { id: string }) {
     <span>{data.body || t.post}</span></Link>;
 }
 function Media({ item }: { item: Message }) {
-  const url = "/api/chats/media/" + item.id;
-  const mime = item.body.mime;
-  const { lang } = useSession();
-  if (!mime) return null;
-  if (mime.startsWith("image/")) return <ImageViewer source={url} lang={lang} label={copy[lang].chat.photo} />;
-  if (item.body.round) return <RoundPlayer src={url} />;
-  return <MediaPlayer source={url} kind={mime.startsWith("audio/") ? "audio" : "video"} title={item.body.title || ""} lang={lang} />;
+  return <ChatMedia source={item.id>0?"/api/chats/media/"+item.id:undefined} file={item.localFile} details={item.body}/>;
 }
 export default function Chats({ peer, post, refresh }: { peer?: string; post?: string; refresh: () => void }) {
   const { lang } = useSession();
@@ -82,7 +76,7 @@ export default function Chats({ peer, post, refresh }: { peer?: string; post?: s
   const results = unread ? [] : people.data?.people.filter(p => !p.mine && !p.deleted && !entries.some(e => e.peer.id === p.id)) ?? [];
   function row(p: Person, e?: Entry) {
     const body = e?.last.body;
-    const desc = body?.text || (body?.post ? t.post : body?.round ? t.round : body?.mime?.startsWith("image") ? t.photo : body?.mime?.startsWith("video") ? t.video : t.audio);
+    const desc = body?.text || (body?.post ? t.post : body?.round ? t.round : body && voiceNote(body) ? t.voice : body?.mime?.startsWith("image") ? t.photo : body?.mime?.startsWith("video") ? t.video : t.audio);
     return <Link key={p.id} href={`/chats?with=${p.id}${post ? "&post="+post : ""}`} className="dm-contact" aria-current={p.id === peer ? "page" : undefined}>
       <Avatar user={p} /><div><Label user={p} /><span>{e ? (e.last.mine ? t.you + " · " : "") + desc : "@"+p.username}</span></div>
       {e && <aside><time>{new Date(e.last.sent * 1000).toLocaleDateString(lang,{day:"numeric",month:"short"})}</time>{e.unread > 0 ? <b>{e.unread}</b> : e.last.mine && (e.last.seen ? <CheckCheck size={16} /> : <Check size={16} />)}</aside>}
@@ -232,7 +226,7 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
             {(!i || date(messages[i-1]) !== date(m)) && <time className="dm-day">{date(m)}</time>}
             <Bubble jump={jump} item={m} name={user.name} allowed={user.allowed} select={select} change={data => void change(m.id,data)}>
               {m.body.post && <Shared id={m.body.post} />}
-              {m.id > 0 && <Media item={m} />}
+              {m.body.mime && <Media item={m} />}
             </Bubble>
           </Fragment>)}
         </div>

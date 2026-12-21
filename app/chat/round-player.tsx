@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { useSession } from "../(social)/session";
 import { copy } from "../lib/locale";
-export function RoundPlayer({ src }: { src: string }) {
+export function RoundPlayer({ src, durationMs }: { src: string; durationMs?:number }) {
   const { lang } = useSession();
   const t = copy[lang].chat;
   const video = useRef<HTMLVideoElement>(null);
   const [playing, play] = useState(false);
   const [failed, fail] = useState(false);
-  const [duration, length] = useState(0);
+  const [duration, length] = useState((durationMs??0)/1000);
   const [time, position] = useState(0);
   useEffect(() => {
     function pause(event: Event) {
@@ -29,9 +29,9 @@ export function RoundPlayer({ src }: { src: string }) {
         void el.play().catch(() => fail(true));
       }
     }}>
-      <video playsInline preload="metadata" ref={video} src={src} onLoadedMetadata={e => {
+      <video playsInline preload={src.startsWith("blob:")?"auto":"metadata"} ref={video} src={src} onLoadedMetadata={e => {
         const el = e.currentTarget;
-        if (!Number.isFinite(el.duration) && el.paused) el.currentTime = 1e7;
+        if (!durationMs && !Number.isFinite(el.duration) && el.paused) el.currentTime = 1e7;
       }} onDurationChange={e => {
         const el = e.currentTarget;
         if (Number.isFinite(el.duration)) {
@@ -40,7 +40,7 @@ export function RoundPlayer({ src }: { src: string }) {
         }
       }} onSeeked={e => {
         const el = e.currentTarget;
-        if (el.paused && el.currentTime > 0 && !Number.isFinite(el.duration)) {
+        if (!durationMs && el.paused && el.currentTime > 0 && !Number.isFinite(el.duration)) {
           length(el.currentTime);
           el.currentTime = 0;
         }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Ellipsis, Pencil, Quote, Reply, Trash2 } from "lucide-react";
+import { Check, CheckCheck, Clock3, Ellipsis, Pencil, Quote, Reply, Trash2 } from "lucide-react";
 import { Dialog } from "../ui/dialog";
 import { useSession } from "../(social)/session";
 import { copy } from "../lib/locale";
@@ -49,7 +49,7 @@ export function Bubble({ item, name, allowed, select, change, jump, children }: 
     {!!item.body.reply && <button className="dm-reference" disabled={!parent} onClick={() => jump(item.body.reply!)}>{parent ? <><b>{parent.mine ? t.you : name}</b><span>{parent.text || (parent.post ? t.post : parent.round ? t.round : t.media)}</span></> : t.unavailable}</button>}
     {children}
     {item.body.text && <span className="dm-text" ref={text}>{item.body.text}</span>}
-    {item.id ? <Stamp item={item} /> : <small>…</small>}
+    {item.id ? <Stamp item={item} /> : <small role="status" aria-label={t.sending}><Clock3 size={15}/></small>}
     {item.id > 0 && <button type="button" className="dm-dots" aria-label={t.actions} onClick={() => open("actions")}><Ellipsis /></button>}
     {allowed && item.id > 0 && quote && <button className="dm-quote" onPointerDown={e => e.preventDefault()} onClick={() => choose({item,quote})}><Quote />{t.quote}</button>}
     {(own || other) && <div className="dm-emotes">{[...new Set([own,other])].map(emoji => emoji && <button disabled={!allowed} key={emoji} aria-pressed={emoji===own} onClick={() => react(emoji)}>{emoji}{own === other && " 2"}</button>)}</div>}

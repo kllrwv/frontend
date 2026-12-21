@@ -1,7 +1,7 @@
 import { GlassControl } from "../ui/glass";
 import { useEffect, useRef, useState } from "react";
-import { RoundPlayer } from "./round-player";
-import { ImageViewer, MediaPlayer } from "../feed/media-player";
+import { ChatMedia, type MediaDetails } from "./media";
+import { recordingWave, timeCode, Waveform } from "./voice-player";
 import type { Target } from "./actions";
 import { Check, Mic, Paperclip, Send, Square, Video, X } from "lucide-react";
 import { useSession } from "../(social)/session";
@@ -10,19 +10,9 @@ import { copy } from "../lib/locale";
 import { readableError } from "../profile/profile-data";
 import { Shared, type Message } from "./chats";
 const limit = 12 * 1024 * 1024;
-type Upload = { file: File; round: boolean };
-function Preview({ file, round }: Upload) {
-  const { lang } = useSession();
-  const [src, set] = useState<string>();
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    set(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  if (!src) return null;
-  if (file.type.startsWith("image/")) return <ImageViewer source={src} lang={lang} />;
-  if (round) return <RoundPlayer src={src} />;
-  return <MediaPlayer source={src} kind={file.type.startsWith("audio/") ? "audio" : "video"} title={file.name} lang={lang} />;
+type Upload = {file:File;round:boolean;voice?:boolean;duration_ms?:number;waveform?:number[]};
+function details(upload?:Upload):MediaDetails {
+  return {mime:upload?.file.type,title:upload?.file.name,round:upload?.round??false,voice:upload?.voice,duration_ms:upload?.duration_ms,waveform:upload?.waveform};
 }
 export function Composer({ target, reset, peer, post, queue, finish, discard }: { target?: Target; reset: () => void; discard: () => void; peer: string; post?: string; queue: (item: Message) => void; finish: (item?: Message) => void }) {
   const { lang } = useSession();
@@ -37,6 +27,8 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
   const [sending, setBusy] = useState(false);
   const [asking, ask] = useState(false);
   const [seconds, tick] = useState(0);
+  const [levels,setLevels] = useState<number[]>([]);
+  const samples = useRef<number[]>([]);
   const [recording, setRecorder] = useState<MediaRecorder>();
   const camera = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -57,9 +49,29 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
   useEffect(() => {
     if (!recording) return;
     if (camera.current) camera.current.srcObject=recording.stream;
+    let context:AudioContext|undefined;
+    let meter:ReturnType<typeof setInterval>|undefined;
+    if (!recording.stream.getVideoTracks().length && typeof AudioContext!=="undefined") {
+      try {
+        context=new AudioContext();
+        const source=context.createMediaStreamSource(recording.stream);
+        const analyser=context.createAnalyser();
+        analyser.fftSize=1024;
+        source.connect(analyser);
+        const values=new Uint8Array(analyser.fftSize);
+        void context.resume().catch(()=>undefined);
+        meter=setInterval(()=>{
+          analyser.getByteTimeDomainData(values);
+          const peak=values.reduce((max,value)=>Math.max(max,Math.abs(value-128)/128),0);
+          const level=Math.round(Math.sqrt(peak)*100);
+          samples.current.push(level);
+          setLevels(samples.current.slice(-32));
+        },100);
+      } catch { if(context) void context.close().catch(()=>undefined); }
+    }
     const interval = setInterval(() => tick(n => n+1),1000);
     const timer = setTimeout(() => stop(false),60_000);
-    return () => { clearInterval(interval); clearTimeout(timer); };
+    return () => { clearInterval(interval); clearTimeout(timer); clearInterval(meter); if(context?.state!=="closed") void context?.close().catch(()=>undefined); };
   },[recording]);
   function stop(cancel: boolean) {
     const recorder = current.current;
@@ -121,6 +133,7 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
       catch { continue; }
       const chunks: Blob[] = [];
       let bytes = 0;
+      const started = performance.now();
       recorder.ondataavailable = event => {
         if (event.data.size) {
           chunks.push(event.data);
@@ -141,7 +154,7 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
         const ext = mime === "audio/mp4" ? "m4a" : mime.split("/")[1];
         const file = new File(chunks,"note."+ext,{type:mime});
         if (!file.size || file.size > limit) fail(file.size ? t.size : t.recordEmpty);
-        else attach({ file,round });
+        else attach({ file,round,voice:!round,duration_ms:Math.max(1,Math.min(120000,Math.round(performance.now()-started))),waveform:round?undefined:recordingWave(samples.current) });
       };
       recorder.onerror = event => {
         if (current.current !== recorder) return;
@@ -152,6 +165,8 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
       try {
         recorder.start(1000);
         current.current = recorder;
+        samples.current=[];
+        setLevels([]);
         tick(0);
         setRecorder(recorder);
         ask(false);
@@ -193,10 +208,16 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
     form.set("request",request.current);
     form.set("text",text);
     if (share) form.set("post",share);
-    if (upload) { form.set("file",upload.file); form.set("round",String(upload.round)); }
+    if (upload) {
+      form.set("file",upload.file);
+      form.set("round",String(upload.round));
+      if(upload.voice) form.set("voice","true");
+      if(upload.duration_ms) form.set("duration_ms",String(upload.duration_ms));
+      if(upload.waveform?.length) form.set("waveform",JSON.stringify(upload.waveform));
+    }
     setBusy(true);
     fail("");
-    queue({ id:0,mine:true,seen:false,request:request.current,sent:Date.now()/1000,body:{ text,post:share,round:false } });
+    queue({ id:0,mine:true,seen:false,request:request.current,sent:Date.now()/1000,localFile:upload?.file,body:{ text,post:share,...details(upload) } });
     try {
       const result=await api<Message>("chats/"+peer,form);
       finish(result);
@@ -219,12 +240,15 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
       <button type="button" aria-label={cancel} onClick={reset} disabled={sending}><X /></button>
     </div>}
     {share && <div className="dm-preview"><Shared id={share}/><button type="button" disabled={sending} onClick={clearPost} aria-label={cancel}><X /></button></div>}
-    {!editing && upload && <div className="dm-preview"><Preview {...upload}/><button type="button" disabled={sending} onClick={() => attach(undefined)} aria-label={cancel}><X /></button></div>}
-    {recording ? <div className="dm-controls">
-      <button type="button" aria-label={cancel} onClick={() => stop(true)}><X /></button>
-      {recording.stream.getVideoTracks().length>0 && <video className="round" ref={camera} autoPlay muted playsInline />}
-      <time>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</time>
-      <button type="button" aria-label={t.stop} disabled={asking} onClick={() => stop(false)}><Square fill="currentColor" /></button>
+    {!editing && upload && <div className="dm-preview"><ChatMedia file={upload.file} details={details(upload)}/><button type="button" disabled={sending} onClick={() => attach(undefined)} aria-label={cancel}><X /></button></div>}
+    {recording ? <div className="dm-recording">
+      {recording.stream.getVideoTracks().length>0 && <div className="dm-recording-camera"><video ref={camera} autoPlay muted playsInline/></div>}
+      <div className="dm-controls dm-recording-controls">
+        <button type="button" aria-label={cancel} onClick={() => stop(true)}><X/></button>
+        <div className="dm-recording-clock"><span className="dm-recording-dot" aria-hidden="true"/><time>{timeCode(seconds)}</time></div>
+        {!recording.stream.getVideoTracks().length && <Waveform samples={levels} progress={1}/>}
+        <button className="dm-recording-stop" type="button" aria-label={t.stop} disabled={asking} onClick={() => stop(false)}><Square size={18} fill="currentColor"/></button>
+      </div>
     </div> : <div className="dm-controls">
       <input hidden ref={input} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm,audio/x-m4a" onChange={e => {
         const file=e.target.files?.[0];
