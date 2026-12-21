@@ -98,7 +98,7 @@ export function Discussion({ postId, lang, onPublished, readOnly }: {
             <header><AuthorLine author={comment.author} lang={lang} />
               <time dateTime={created.toISOString()}>{date.format(created).toLowerCase()}</time></header>
             {comment.body && <p className="comment-body"><LinkedText value={comment.body} /></p>}
-            {comment.image && <PostImage id={comment.id} label={t.imageAlt} />}
+            {comment.image && <PostImage id={comment.id} label={t.imageAlt} lang={lang} />}
             <PostAttachments id={comment.id} media={comment.media ?? []} lang={lang} />
             {comment.deleted && <p className="removed-caption">{mod.deletedComment}</p>}
             {!comment.deleted && <footer>

@@ -42,13 +42,14 @@
   .social-wordmark { @apply inline-flex min-h-11 items-center gap-3 text-xl font-bold tracking-tight no-underline; }
   .social-wordmark img { @apply size-7 object-contain; }
   .social-nav { @apply grid w-full max-w-48 gap-1; }
+  .nav-short { display: none; }
   .social-nav a,
   .sign-out {
-    @apply flex min-h-11 items-center gap-3 rounded-sm border-0 bg-transparent px-3 py-2 text-left text-sm font-medium text-muted no-underline;
+    @apply flex min-h-12 items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-2 text-left text-sm font-medium text-muted no-underline;
   }
   .social-nav a[aria-current] {
     @apply bg-field text-ink;
-    box-shadow: inset 2px 0 var(--color-signal);
+    font-weight: 650;
   }
   .social-nav a:hover, .sign-out:hover { @apply bg-field text-ink; }
   .social-side-footer { @apply mt-auto grid justify-items-start gap-3; }
@@ -82,7 +83,7 @@
   .feed-switch button:hover { @apply text-ink; }
   .feed-switch button[aria-pressed="true"] { @apply border-signal text-ink; }
   .social-card { @apply rounded-lg bg-field p-4; }
-  .composer { @apply my-6; }
+  .composer { @apply my-5 rounded-2xl; }
   .composer-line, .post-head, .post-quote header { @apply flex items-start gap-3; }
   .social-avatar {
     @apply inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-control text-signal;
@@ -262,7 +263,7 @@
       @apply grid min-h-0 grid-cols-[1fr_auto] items-center gap-2 border-0 border-b border-solid border-rule pb-2;
     }
     .social-nav {
-      @apply fixed z-30 grid w-auto max-w-none grid-cols-4 gap-0.5 rounded-full border border-solid border-rule p-1;
+      @apply fixed z-30 grid w-auto max-w-none grid-cols-5 gap-0.5 rounded-full border border-solid border-rule p-1;
       inset-inline: max(var(--edge), env(safe-area-inset-left, 0px)) max(var(--edge), env(safe-area-inset-right, 0px));
       bottom: var(--mobile-nav-bottom);
       min-height: var(--mobile-nav-height);
@@ -276,6 +277,8 @@
       line-height: 1.2;
       white-space: nowrap;
     }
+    .nav-short { display: inline; }
+    .nav-full { display: none; }
     .social-nav a svg { @apply size-5 shrink-0; }
     .social-nav a[aria-current] { @apply bg-control; box-shadow: none; }
     .social-nav .notice-count {
@@ -293,7 +296,8 @@
     .feed-switch button { @apply px-2; }
     .composer { @apply my-4; }
     .post-card { --content-inset: 0px; }
-    .post-actions { @apply gap-x-1; }
+    .post-actions { gap: 0; }
+    .post-actions .reaction { padding-inline: 4px; gap: 4px; }
     .drawing-tools { @apply gap-y-1; }
     .drawing-stage { @apply p-2; }
   }

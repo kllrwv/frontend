@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { AudioLines, Maximize, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { AudioLines, Maximize, Minus, Pause, Play, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { copy, type Lang } from "../lib/locale";
 export type Attachment = { position: number; kind: "image" | "video" | "audio"; title: string; deleted?: boolean };
 const mib = 1024 * 1024;
@@ -33,8 +33,9 @@ export function MediaPlayer({ source, kind, title, lang }: {
   const video = kind === "video";
   const label = title || t[kind];
   function syncDuration() {
-    const seconds = element.current?.duration ?? 0;
-    setDuration(Number.isFinite(seconds) ? seconds : 0);
+    const media = element.current;
+    const seconds = media?.duration ?? 0;
+    setDuration(Number.isFinite(seconds) ? seconds : media?.seekable.length ? media.seekable.end(media.seekable.length-1) : 0);
   }
   function toggle() {
     const media = element.current;
@@ -60,7 +61,7 @@ export function MediaPlayer({ source, kind, title, lang }: {
     onEnded: () => setPlaying(false),
     onVolumeChange: () => setMuted(element.current?.muted ?? false),
     onDurationChange: syncDuration,
-    onTimeUpdate: () => setPosition(element.current?.currentTime ?? 0),
+    onTimeUpdate: () => { setPosition(element.current?.currentTime ?? 0); syncDuration(); },
     onError: () => { setPlaying(false); setError(true); },
   };
   const transport = playing ? <Pause size={18} /> : <Play size={18} />;
@@ -92,12 +93,57 @@ export function MediaPlayer({ source, kind, title, lang }: {
     {error && <p className="social-error media-error" role="status">{t.playerError}</p>}
   </div>;
 }
+export function ImageViewer({ source, lang, label, className = "" }: { source:string; lang:Lang; label?:string; className?:string }) {
+  const t = copy[lang].social;
+  const [open, show] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, [open]);
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (element && open) element.scrollTo((element.scrollWidth-element.clientWidth)/2,(element.scrollHeight-element.clientHeight)/2);
+  }, [open,zoom]);
+  function close() { show(false); setZoom(1); }
+  return <>
+    <button className={`kw-image-trigger ${className}`} type="button" aria-label={t.fullscreen} onClick={event => {
+      event.stopPropagation();
+      show(true);
+    }}>
+      <img src={source} alt={label ?? t.imageAlt} loading="lazy" decoding="async" />
+      <span className="kw-image-expand" aria-hidden="true"><Maximize size={17} /></span>
+    </button>
+    {open && <dialog className="kw-image-dialog" ref={dialog} aria-label={label ?? t.imageAlt}
+      onCancel={event => {event.preventDefault(); close();}} onClick={event => { event.stopPropagation(); if (event.target === event.currentTarget) close(); }}
+      onKeyDown={event => {
+        if (event.key === "+" || event.key === "=") setZoom(value => Math.min(4,value+.5));
+        if (event.key === "-") setZoom(value => Math.max(1,value-.5));
+      }}>
+      <div className="kw-image-toolbar">
+        <button type="button" aria-label={t.zoomOut} disabled={zoom===1} onClick={() => setZoom(value => Math.max(1,value-.5))}><Minus size={20} /></button>
+        <span>{Math.round(zoom*100)}%</span>
+        <button type="button" aria-label={t.zoomIn} disabled={zoom===4} onClick={() => setZoom(value => Math.min(4,value+.5))}><Plus size={20} /></button>
+        <button className="kw-image-close" type="button" aria-label={t.close} onClick={close}><X size={23} /></button>
+      </div>
+      <div className="kw-image-stage" ref={stage} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+        <div className="kw-image-canvas" style={{width:zoom*100+"%",height:zoom*100+"%"}}>
+          <img src={source} alt={label ?? t.imageAlt} onDoubleClick={() => setZoom(value => value===1?2:1)} />
+        </div>
+      </div>
+    </dialog>}
+  </>;
+}
 export function PostAttachments({ id, media, lang }: { id: string; media: Attachment[]; lang: Lang }) {
   if (!media.length) return null;
   return <div className="post-media">{media.map(file => {
     const source = `/api/posts/${id}/media/${file.position}`;
     return <div key={source}>{file.kind === "image"
-      ? <img className="post-image" src={source} alt={copy[lang].social.imageAlt} loading="lazy" decoding="async" />
+      ? <ImageViewer className="post-image" source={source} lang={lang} />
       : <MediaPlayer source={source} kind={file.kind} title={file.title} lang={lang} />}
       {file.deleted && <p className="removed-caption">{copy[lang].admin.deletedAsset}</p>}</div>;
   })}</div>;

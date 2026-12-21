@@ -1,16 +1,19 @@
 "use client";
+import { GlassControl, GlassSegments } from "../ui/glass";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, LayoutList, LogOut, Search, UserRound } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight } from "lucide-react";
 import { useSession } from "../(social)/session";
+import { useSocialBadge } from "../(social)/frame";
 import { ServiceLinks } from "../legal/links";
 import { api } from "../lib/api";
 import { type Access } from "../ui/moderation";
 import { Dialog } from "../ui/dialog";
 import { Discovery } from "./discovery";
 import { copy } from "../lib/locale";
-import { Notifications, useNotificationBadge } from "../(social)/notifications/inbox";
+import { Notifications } from "../(social)/notifications/inbox";
 import { postPath, profilePath } from "../lib/paths";
 import { useResource, type ProfileView } from "../profile/profile-data";
 import { ProfileHead } from "../profile/profile-screen";
@@ -18,7 +21,9 @@ import { ProfileSettings } from "../profile/profile-settings";
 import { Discussion } from "./discussion";
 import { errorText, useFeed, type Post } from "./post-data";
 import { Composer, PostCard, RepostEditor } from "./posts";
+const Chats = dynamic(() => import("../chat/chats"));
 type Screen =
+  | { view: "chats"; peer?: string; post?: string }
   | { view: "feed" }
   | { view: "search"; query: string }
   | { view: "tag"; tag: string }
@@ -53,7 +58,7 @@ export function Timeline({ screen }: { screen: Screen }) {
     viewedProfile && user ? `profile=${user.id}&likes=${currentLikes}` : null;
   const feed = useFeed(query);
   const hasFollowingPosts = feed.hasFollowingPosts;
-  const badge = useNotificationBadge();
+  const badge = useSocialBadge();
   const access = useResource<Access>("mod/access").data;
   useEffect(() => {
     if (feedMode === "following" && hasFollowingPosts === false) setFeedMode("recommended");
@@ -108,26 +113,9 @@ export function Timeline({ screen }: { screen: Screen }) {
     <Link href="/status"><Activity size={17} />{t.status}<ArrowUpRight size={14} aria-hidden="true" /></Link>
     <ServiceLinks lang={lang} />
   </>;
-  return <main className="social-shell" data-theme={session.theme}>
-    <aside className="social-side">
-      <Link href="/" className="social-wordmark"><img src="/logo.svg" alt="" width={29} height={29} /><span>{site.feedBrand}</span></Link>
-      <nav className="social-nav" aria-label={t.navigation}>
-        <Link href="/" aria-current={selectingFeed ? "page" : undefined}><LayoutList size={20} aria-hidden="true" /><span>{site.feed}</span></Link>
-        <Link href="/search" aria-current={screen.view === "search" || screen.view === "tag" ? "page" : undefined}><Search size={20} aria-hidden="true" /><span>{t.search}</span></Link>
-        <Link href="/notifications" aria-current={screen.view === "notifications" ? "page" : undefined}>
-          <Bell size={20} aria-hidden="true" /><span>{p.notifications}</span>{badge.count > 0 && <small className="notice-count">{badge.count > 99 ? "99+" : badge.count}</small>}
-        </Link>
-        <Link href={profilePath(session.profile.username)} aria-current={viewedProfile && user?.mine ? "page" : undefined}>
-          <UserRound size={20} aria-hidden="true" /><span>{p.profile}</span></Link>
-      </nav>
-      <div className="social-side-footer">
-        {session.languagePicker}
-        <button type="button" className="sign-out" onClick={session.signOut} disabled={session.signingOut}>
-          <LogOut size={18} /><span>{site.logout}</span>
-        </button>
-        {session.signOutError && <p className="social-error" role="alert">{session.signOutError}</p>}
-      </div>
-    </aside>
+  const chatting = screen.view === "chats";
+  return <>
+    {chatting ? <Chats peer={screen.peer} post={screen.post} refresh={badge.reload} /> : <>
     <section className="social-main" tabIndex={0} aria-label={viewedProfile ? p.profile : heading}>
       {!viewedProfile && <header className={selectedPost ? "social-heading post-page-heading" : "social-heading"}>
         {screen.view === "tag" && <Link href="/search" className="tag-back"><ArrowLeft size={17} />{t.backToSearch}</Link>}
@@ -135,23 +123,19 @@ export function Timeline({ screen }: { screen: Screen }) {
           <ArrowLeft size={22} aria-hidden="true" />
         </Link>}
         <h1>{heading}</h1>
-        {selectingFeed && <nav className="feed-switch" aria-label={site.feed}>
-          <button type="button" aria-pressed={feedMode === "recommended"} onClick={() => setFeedMode("recommended")}>{t.forYou}</button>
-          {hasFollowingPosts && <button type="button" aria-pressed={feedMode === "following"} onClick={() => setFeedMode("following")}>{t.following}</button>}
-        </nav>}
+        {selectingFeed && <GlassSegments<"recommended" | "following"> className="feed-switch" label={site.feed} value={feedMode} change={setFeedMode}
+          options={[{ value: "recommended", label: t.forYou }, ...(hasFollowingPosts ? [{ value: "following" as const, label: t.following }] : [])]} />}
       </header>}
       {screen.view === "search" && <Discovery key={screen.query} lang={lang} initialQuery={screen.query} />}
       {screen.view === "notifications" && <Notifications lang={lang} onRead={badge.reload} />}
       {viewedProfile && (profile.error ? <div className="inline-state">
         <p role="alert">{errorText(lang, profile.error)}</p>
-        <button type="button" className="social-secondary" onClick={profile.reload}>{t.retry}</button>
+        <GlassControl type="button" className="social-secondary" onClick={profile.reload}>{t.retry}</GlassControl>
       </div> : !user ? <p className="inline-state" role="status">{site.loading}</p> : <>
         <ProfileHead key={user.id} lang={lang} data={user} revision={avatarRevision} edit={() => setEditing(true)}
           access={access} changed={() => { profile.reload(); feed.reload(); }} blocked={() => { badge.reload(); router.push("/search"); }} />
-        <nav className="feed-switch profile-switch" aria-label={p.profile}>
-          <button type="button" aria-pressed={!currentLikes} onClick={() => setLikes(false)}>{p.wallPosts}</button>
-          {user.can_see_likes && <button type="button" aria-pressed={currentLikes} onClick={() => setLikes(true)}>{p.likedPosts}</button>}
-        </nav>
+        <GlassSegments<"posts" | "likes"> className="feed-switch profile-switch" label={p.profile} value={currentLikes ? "likes" : "posts"} change={value => setLikes(value === "likes")}
+          options={[{ value: "posts", label: p.wallPosts }, ...(user.can_see_likes ? [{ value: "likes" as const, label: p.likedPosts }] : [])]} />
         {editing && user.mine && <ProfileSettings user={user} lang={lang} revision={avatarRevision} close={() => setEditing(false)}
           saved={value => {
             session.profileSaved(value);
@@ -171,14 +155,14 @@ export function Timeline({ screen }: { screen: Screen }) {
       {error && !dialog && <p className="social-error" role="alert">{error}</p>}
       {selectedPost && (detail.error ? <div className="inline-state">
         <p role="alert">{errorText(lang, detail.error)}</p>
-        <button type="button" className="social-secondary" onClick={detail.reload}>{t.retry}</button>
+        <GlassControl type="button" className="social-secondary" onClick={detail.reload}>{t.retry}</GlassControl>
       </div> : !post ? <p className="inline-state" role="status">{site.loading}</p> : <div className="post-detail">
         {renderPost(post, true)}
         <Discussion key={`discussion-${post.id}`} postId={post.id} readOnly={post.deleted} lang={lang} onPublished={detail.reload} />
       </div>)}
       {query && feed.error != null && <div className="social-card inline-state">
         <p role="alert">{errorText(lang, feed.error)}</p>
-        <button type="button" className="social-secondary" onClick={feed.reload}>{t.retry}</button>
+        <GlassControl type="button" className="social-secondary" onClick={feed.reload}>{t.retry}</GlassControl>
       </div>}
       {query && !feed.current && feed.error == null && <p className="inline-state" role="status">{site.loading}</p>}
       {feedMode !== "following" && feed.current?.posts.length === 0 && <p className="inline-state empty-feed">
@@ -190,11 +174,12 @@ export function Timeline({ screen }: { screen: Screen }) {
       <footer className="social-status-link social-status-inline">{statusLinks}</footer>
     </section>
     <aside className="social-status-link social-status-side">{statusLinks}</aside>
+    </>}
     {dialog && (dialog.type === "delete"
       ? <Dialog title={t.confirmDelete} close={() => setDialog(null)} closeLabel={t.close}>
         {error && <p className="social-error" role="alert">{error}</p>}
         <div className="dialog-actions">
-          <button type="button" className="social-secondary" onClick={() => setDialog(null)}>{t.cancel}</button>
+          <GlassControl type="button" className="social-secondary" onClick={() => setDialog(null)}>{t.cancel}</GlassControl>
           <button type="button" className="social-primary danger-action" disabled={working} onClick={() => void change(
             () => api(`posts/${dialog.post.id}/delete`, {}), () => {
               setDialog(null);
@@ -205,5 +190,5 @@ export function Timeline({ screen }: { screen: Screen }) {
         </div>
       </Dialog>
       : <RepostEditor post={dialog.post} lang={lang} submitted={selectedPost ? detail.reload : feed.reload} close={() => setDialog(null)} />)}
-  </main>;
+  </>;
 }

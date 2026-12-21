@@ -1,0 +1,21 @@
+.mail-portal{min-height:100svh;box-sizing:border-box;padding:clamp(20px,5vw,64px) 16px 40px;color:#f4f6fd;background:radial-gradient(ellipse at 50% 0%,#1f2940 0,transparent 58%),#101217}
+.mail-portal-inner{width:min(100%,660px);margin-inline:auto;display:grid;gap:14px}
+.mail-portal-back{display:inline-flex;align-items:center;gap:7px;justify-self:start;color:#c1cde7;text-decoration:none}
+.mail-portal-back:hover{text-decoration:underline}
+.mail-portal-heading{display:flex;align-items:center;gap:14px;margin:12px 0 8px}
+.mail-portal-icon{width:50px;height:50px;flex:none;display:grid;place-items:center;border:1px solid #536594;border-radius:14px;background:#293650;color:#dce7ff}
+.mail-portal-heading h1{font-size:clamp(1.35rem,4vw,2rem);line-height:1.15;letter-spacing:-.025em}
+.mail-portal-heading p{margin-top:5px;color:#aebbd7}
+.mail-portal-box,.mail-portal-empty{border:1px solid #363f55;border-radius:14px;padding:14px;background:#1a2030}
+.mail-portal-box{display:grid;gap:10px}
+.mail-portal-address{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.mail-portal-address>svg{color:#aec2ff;flex:none}
+.mail-portal-address h2{flex:1;min-width:0;font-size:1rem;font-weight:650;overflow-wrap:anywhere}
+.mail-portal-open{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:7px 12px;border-radius:8px;background:#dbe5ff;color:#17233c;font-weight:650;text-decoration:none}
+.mail-portal-open:hover{background:#edf3ff}
+.mail-portal-box>details{padding-top:8px;border-top:1px solid #363f55;color:#c2cee8}
+.mail-portal-box>details>div{padding-top:10px}
+.mail-portal-box code{overflow-wrap:anywhere}
+.mail-portal-box :is(input,button){color:inherit;background:#262f42}
+.mail-portal :is(a,button,summary,input):focus-visible{outline:2px solid #b8caff;outline-offset:3px}
+@media (max-width:480px){.mail-portal-open{flex-basis:100%}}

@@ -10,7 +10,7 @@ type Notice = {
   id: number; kind: NoticeKind; actor: string; name: string; username: string; avatar: boolean;
   post_id: string | null; post_username: string | null; profile_mention: boolean; created: number; unread: boolean;
 };
-type Summary = { unread: number; latest: number | null; sound: boolean };
+type Summary = { chats: number; unread: number; latest: number | null; sound: boolean };
 type Inbox = Summary & { items: Notice[]; more: boolean };
 const kinds = {
   follow: { icon: UserPlus, text: "followEvent" },
@@ -63,15 +63,17 @@ export function useNotificationBadge() {
       }).catch(() => undefined);
     }
     refresh();
+    window.addEventListener("kw-chats",refresh);
     const timer = window.setInterval(refresh, 30_000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       request?.abort();
+      window.removeEventListener("kw-chats",refresh);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [revision]);
-  return { count: summary?.unread ?? 0, reload };
+  return { chats: summary?.chats ?? 0, count: summary?.unread ?? 0, reload };
 }
 export function Notifications({ lang, onRead }: {
   lang: Lang; onRead: () => void;

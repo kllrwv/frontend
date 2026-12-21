@@ -1,4 +1,5 @@
 "use client";
+import { GlassControl } from "./glass";
 import { useEffect, useId, useRef, useState } from "react";
 import { DocumentLinks } from "../legal/links";
 import { copy, storedLanguage, type Lang } from "../lib/locale";
@@ -51,10 +52,10 @@ export function WelcomeDialog() {
           <p>{sourceBefore}<a href="https://github.com/kllrwv" target="_blank" rel="noopener noreferrer">{strings.github}</a>{sourceAfter}</p>
         </div>
         <div className="welcome-dialog-links"><DocumentLinks lang={lang} onNavigate={() => setStep(null)} /></div>
-        <div className="welcome-dialog-actions"><button className="social-primary" type="button" onClick={() => setStep("preference")}>{strings.close}</button></div>
+        <div className="welcome-dialog-actions"><GlassControl className="social-primary" type="button" onClick={() => setStep("preference")}>{strings.close}</GlassControl></div>
       </> : <div className="welcome-dialog-actions">
-        <button className="social-secondary" type="button" onClick={() => save("show")}>{strings.show}</button>
-        <button className="social-primary" type="button" onClick={() => save("hide")}>{strings.hide}</button>
+        <GlassControl className="social-secondary" type="button" onClick={() => save("show")}>{strings.show}</GlassControl>
+        <GlassControl className="social-primary" type="button" onClick={() => save("hide")}>{strings.hide}</GlassControl>
       </div>}
     </div>
   </dialog>;

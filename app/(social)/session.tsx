@@ -1,4 +1,6 @@
 "use client";
+import { GlassControl, GlassSegments } from "../ui/glass";
+import { useChatEvents } from "../chat/events";
 import Script from "next/script";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Camera, Check, ChevronLeft, Eye, EyeOff, Radio, Send, UserRound } from "lucide-react";
@@ -6,6 +8,7 @@ import { ServiceLinks } from "../legal/links";
 import { copy, storedLanguage, type Lang } from "../lib/locale";
 import { Wave, type Mode } from "./wave";
 import { api, ApiError } from "../lib/api";
+import { registrationProof } from "../lib/captcha";
 import { useResource, type Preferences, type Theme } from "../profile/profile-data";
 type Stage = "email" | "telegram" | "totp" | "ready" | "conflict" | "unlinked";
 type Flow = {
@@ -54,6 +57,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const completing = useRef(false);
   const t = copy[lang];
   const username = profile?.username;
+  useChatEvents(username);
   const preferences = useResource<Preferences>(username ? "settings/preferences" : null);
   useEffect(() => {
     if (!username) return;
@@ -183,7 +187,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     void run(async () => {
       setFlow(await api<Flow>("auth/" + active, active === "login"
         ? { login: input, password, lang }
-        : { email: input, password, confirmation, lang }));
+        : { email: input, password, confirmation, lang, captcha: await registrationProof() }));
     });
   }
   function verify(event: FormEvent<HTMLFormElement>) {
@@ -241,7 +245,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
             onChange={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/[^0-9]/g, ""); }} />
         </Field>
         <ErrorNote text={errorText} />
-        <button className="primary" disabled={busy}>{t.verify}</button>
+        <GlassControl className="primary" disabled={busy}>{t.verify}</GlassControl>
         <button type="button" className="subtle" onClick={() => switchTo(active)} disabled={busy}>{t.again}</button>
       </form>
     );
@@ -268,9 +272,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
       <section>
         <h1>{flow.kind === "register" ? t.pairing : t.telegramLogin}</h1>
         <ErrorNote text={t.errors[flow.stage]} />
-        <button className="primary" onClick={() => switchTo(flow.stage === "conflict" ? "login" : "register")} disabled={busy}>
+        <GlassControl className="primary" onClick={() => switchTo(flow.stage === "conflict" ? "login" : "register")} disabled={busy}>
           {flow.stage === "conflict" ? t.login : t.register}
-        </button>
+        </GlassControl>
       </section>
     );
     return (
@@ -285,7 +289,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         {active === "register" &&
           <Password label={t.confirmPassword} autoComplete="new-password" name="confirmation" lang={lang} />}
         <ErrorNote text={errorText} />
-        <button className="primary" disabled={busy}>{t.send}</button>
+        <GlassControl className="primary" disabled={busy}>{busy && active === "register" ? t.registerSending : t.send}</GlassControl>
         {active === "login" && <>
           <div className="divider"><span>{t.or}</span></div>
           <TelegramButton mode="login" lang={lang} busy={busy} onError={setError} onConfirm={confirmTelegram} onFallback={startBot} />
@@ -293,14 +297,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
       </form>
     );
   }
-  const languagePicker = (
-    <div className="language" role="group" aria-label={t.language}>
-      {(["ru", "en"] as const).map((choice) => <button key={choice} type="button" lang={choice}
-        aria-pressed={lang === choice} onClick={() => language(choice)}>
-        {choice === "ru" ? t.ruLabel : t.enLabel}
-      </button>)}
-    </div>
-  );
+  const languagePicker = <GlassSegments<Lang> className="language" label={t.language} value={lang} change={language}
+    options={[{ value: "ru", label: t.ruLabel, lang: "ru" }, { value: "en", label: t.enLabel, lang: "en" }]} />;
   if (sessionCheck !== "ready") return (
     <main className="session-gate">
       {sessionCheck === "checking" ? <span className="session-spinner" role="status" aria-label={t.loading} /> : (
@@ -577,7 +575,7 @@ function ProfileForm({ lang, busy, error, setError, onSave, onSignOut }: {
     </Field>
     <Field label={t.bio}><textarea name="bio" maxLength={500} rows={3} placeholder={t.optional} /></Field>
     <ErrorNote text={error} />
-    <button className="primary" disabled={busy}>{t.save}</button>
+    <GlassControl className="primary" disabled={busy}>{t.save}</GlassControl>
     <button type="button" className="subtle" disabled={busy} onClick={onSignOut}>{t.logout}</button>
   </form>;
 }

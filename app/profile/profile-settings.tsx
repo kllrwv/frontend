@@ -1,4 +1,5 @@
 "use client";
+import { GlassControl } from "../ui/glass";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Bell, Link2, Palette, Shield, UserRound, Users } from "lucide-react";
@@ -74,7 +75,7 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
         {section === "aliases" && <div className="settings-stack">
           <p className="settings-feedback">{t.aliasesHint}</p>
           {aliases.error ? <div><p className="social-error" role="alert">{readableError(lang, aliases.error)}</p>
-            <button type="button" className="social-secondary" onClick={aliases.reload}>{social.retry}</button></div>
+            <GlassControl type="button" className="social-secondary" onClick={aliases.reload}>{social.retry}</GlassControl></div>
             : !aliases.data ? <p role="status">{site.loading}</p>
             : !aliases.data.length ? <p className="settings-feedback">{t.aliasesEmpty}</p>
             : <ul className="session-list settings-alias-list">{aliases.data.map(alias => <li key={alias.username}>
@@ -94,7 +95,7 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
         {section === "security" && <SecuritySettings lang={lang} />}
         {section !== "account" && section !== "aliases" && section !== "security" && (!preferences ? (
           prefs.error ? <div><p className="social-error" role="alert">{readableError(lang, prefs.error)}</p>
-            <button type="button" className="social-secondary" onClick={prefs.reload}>{social.retry}</button></div> :
+            <GlassControl type="button" className="social-secondary" onClick={prefs.reload}>{social.retry}</GlassControl></div> :
             <p role="status">{site.loading}</p>
         ) : section === "appearance" ? <label className="settings-row">
           <strong>{t.theme}</strong>
@@ -114,19 +115,19 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
           </label>
           <h4>{t.blocked}</h4>
           {blockList.error ? <div><p className="social-error" role="alert">{readableError(lang, blockList.error)}</p>
-            <button type="button" className="social-secondary" onClick={blockList.reload}>{social.retry}</button></div>
+            <GlassControl type="button" className="social-secondary" onClick={blockList.reload}>{social.retry}</GlassControl></div>
             : !blockList.data ? <p role="status">{site.loading}</p>
             : blockList.data.length === 0 ? <p className="settings-feedback">{t.blockedEmpty}</p>
             : <ul className="session-list">{blockList.data.map(person => <li key={person.id}>
               <div><strong>{person.name}</strong><p>@{person.username}</p></div>
-              <button type="button" className="social-secondary" disabled={busy} onClick={() => void run(async () => {
+              <GlassControl type="button" className="social-secondary" disabled={busy} onClick={() => void run(async () => {
                 await api(`accounts/${person.id}/block`, { enabled: false }); blockList.reload();
-              })}>{t.unblock}</button>
+              })}>{t.unblock}</GlassControl>
             </li>)}</ul>}
         </div> : <div className="settings-stack"><PushSettings lang={lang} notificationsEnabled={preferences.notice_preferences.all !== false} />
           {(Object.keys(noticeKeys) as NoticePreference[]).map(kind =>
           <label className="settings-row" key={kind}><span>{t[noticeKeys[kind]]}</span>
-            <input type="checkbox" role="switch" checked={preferences.notice_preferences[kind] ?? kind !== "sound"}
+            <input type="checkbox" role="switch" checked={preferences.notice_preferences[kind] ?? true}
               disabled={busy || (kind !== "all" && preferences.notice_preferences.all === false)}
               onChange={event => change("notice", { kind, enabled: event.target.checked })} />
           </label>)}</div>)}
@@ -142,7 +143,7 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
         </label>
         {error && <p className="social-error" role="alert">{error}</p>}
         <div className="dialog-actions account-delete-actions">
-          <button type="button" className="social-secondary" onClick={() => setDeleting(false)}>{social.cancel}</button>
+          <GlassControl type="button" className="social-secondary" onClick={() => setDeleting(false)}>{social.cancel}</GlassControl>
           <button className="social-primary danger-action" disabled={busy}>{t.deleteAccount}</button>
         </div>
       </form>
@@ -189,6 +190,6 @@ function AccountEditor({ user, revision, lang, busy, onSave }: {
     <label className="settings-row">{t.username}<input name="username" defaultValue={user.username} minLength={3} maxLength={54} required disabled={busy} /></label>
     <MentionField className="content-field" lang={lang} label={t.bio} name="bio"
       value={bio} onChange={setBio} maxLength={500} rows={4} disabled={busy} />
-    <button className="social-primary" disabled={busy}>{t.save}</button>
+    <GlassControl className="social-primary" disabled={busy}>{t.save}</GlassControl>
   </form>;
 }

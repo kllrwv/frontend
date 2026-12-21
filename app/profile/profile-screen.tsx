@@ -1,6 +1,8 @@
 "use client";
+import { GlassControl } from "../ui/glass";
 import { Fragment, useRef, useState } from "react";
-import { Brush, Ellipsis, ImagePlus, Pencil, ShieldBan, Trash2, UserRound } from "lucide-react";
+import Link from "next/link";
+import { MessageCircle, Brush, Ellipsis, ImagePlus, Pencil, ShieldBan, Trash2, UserRound } from "lucide-react";
 import { api } from "../lib/api";
 import { Dialog } from "../ui/dialog";
 import { ContentDialog, type Access, type Mode, type Target } from "../ui/moderation";
@@ -76,11 +78,12 @@ export function ProfileHead({ data, lang, revision, edit, changed, blocked, acce
         {data.avatar ? <img src={`/api/avatars/${data.id}?v=${revision}`} alt="" /> : <UserRound size={34} />}
       </span>
       <div className="profile-actions">
-        {data.mine ? <button type="button" className="social-secondary" onClick={edit}><Pencil size={16} />{t.edit}</button> : !data.deleted && <>
-          <button type="button" className={data.followed ? "social-secondary" : "social-primary"} disabled={busy}
+        {data.mine ? <GlassControl type="button" className="social-secondary" onClick={edit}><Pencil size={16} />{t.edit}</GlassControl> : !data.deleted && <>
+          <Link className="icon-action" href={`/chats?with=${data.id}`} title={copy[lang].chat.write} aria-label={copy[lang].chat.write}><MessageCircle size={19} /></Link>
+          <GlassControl type="button" className={data.followed ? "social-secondary" : "social-primary"} disabled={busy}
             onClick={() => void perform(() => api(`accounts/${data.id}/follow`, { enabled: !data.followed }))}>
             {data.followed ? social.unfollow : social.follow}
-          </button>
+          </GlassControl>
           <details className="post-menu">
             <summary className="icon-action" aria-label={t.profileMenu}><Ellipsis size={20} /></summary>
             <div><button type="button" className="danger-action" onClick={event => {
@@ -131,7 +134,7 @@ export function ProfileHead({ data, lang, revision, edit, changed, blocked, acce
     {confirm && <Dialog title={t.confirmBlock} close={() => setConfirm(false)} closeLabel={social.close}>
       {error && <p className="social-error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button type="button" className="social-secondary" onClick={() => setConfirm(false)}>{social.cancel}</button>
+        <GlassControl type="button" className="social-secondary" onClick={() => setConfirm(false)}>{social.cancel}</GlassControl>
         <button type="button" className="social-primary danger-action" disabled={busy}
           onClick={() => void perform(() => api(`accounts/${data.id}/block`, { enabled: true }), blocked)}>{t.block}</button>
       </div>

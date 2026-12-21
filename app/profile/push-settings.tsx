@@ -58,7 +58,7 @@ export function PushSettings({ lang, notificationsEnabled }: { lang: Lang; notif
     if (!registration || !device.data?.public_key || busy) return;
     const raw = device.data.public_key.replace(/-/g, "+").replace(/_/g, "/");
     const key = Uint8Array.from(atob(raw), character => character.charCodeAt(0));
-    const subscribing = registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const subscribing = browserSubscription ? Promise.resolve(browserSubscription) : registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     void perform(async () => {
       const subscription = await subscribing;
       setBrowserSubscription(subscription);

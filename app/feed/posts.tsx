@@ -1,23 +1,24 @@
 "use client";
+import { GlassControl } from "../ui/glass";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, ChartNoAxesColumn, Ellipsis, Eye, Heart, MessageCircle, Palette, Paperclip, Repeat2, UserRound } from "lucide-react";
+import { Send, ArrowUpRight, ChartNoAxesColumn, Ellipsis, Eye, Heart, MessageCircle, Palette, Paperclip, Repeat2, UserRound } from "lucide-react";
 import { ContentDialog, targetsFor, type Mode } from "../ui/moderation";
 import { NameWithBadge } from "../ui/verified";
 import { Dialog } from "../ui/dialog";
 import { Drawing } from "./drawing";
 import { copy, type Lang } from "../lib/locale";
 import { LinkedText, MentionField } from "../ui/mentions";
-import { DraftAttachment, PostAttachments, fileAccept, validAttachments } from "./media-player";
+import { ImageViewer, DraftAttachment, PostAttachments, fileAccept, validAttachments } from "./media-player";
 import { PollCard, PollEditor, initialPoll, validPoll, type Poll, type PollDraft } from "./poll";
 import { postPath, profilePath } from "../lib/paths";
 import { errorText, publish, type Author, type Post, type Preview } from "./post-data";
 export function Avatar({ source }: { source?: string }) {
   return <span className="social-avatar">{source ? <img src={source} alt="" loading="lazy" /> : <UserRound size={20} strokeWidth={1.6} />}</span>;
 }
-export function PostImage({ id, label }: { id: string; label: string }) {
-  return <img className="post-image" src={`/api/posts/${id}/image`} alt={label} loading="lazy" decoding="async" />;
+export function PostImage({ id, label, lang }: { id: string; label: string; lang: Lang }) {
+  return <ImageViewer className="post-image" source={`/api/posts/${id}/image`} lang={lang} label={label} />;
 }
 export function AuthorLine({ author, lang }: { author: Author; lang: Lang }) {
   return <div className="post-author">
@@ -39,7 +40,7 @@ function Quote({ post, lang }: { post: Preview | null; lang: Lang }) {
       </Link>
     </header>
     {post.body && <p className="post-body"><LinkedText value={post.body} /></p>}
-    {post.image && <PostImage id={post.id} label={t.imageAlt} />}
+    {post.image && <PostImage id={post.id} label={t.imageAlt} lang={lang} />}
     <PostAttachments id={post.id} media={post.media ?? []} lang={lang} />
     {post.poll && <PollCard id={post.id} lang={lang} value={post.poll} />}
   </div>;
@@ -101,7 +102,7 @@ export function PostCard({ post, lang, toggleLike, toggleFollow, quote, detail =
       </details>}
     </header>
     {post.body && <p className="post-body"><LinkedText value={post.body} linkTags /></p>}
-    {post.image && <PostImage id={post.id} label={t.imageAlt} />}
+    {post.image && <PostImage id={post.id} label={t.imageAlt} lang={lang} />}
     <PostAttachments id={post.id} media={post.media ?? []} lang={lang} />
     {post.poll && <PollCard id={post.id} lang={lang} value={post.poll} interactive={!post.deleted && !post.poll_deleted} updated={onVote} />}
     {post.is_repost && <Quote post={post.original} lang={lang} />}
@@ -116,6 +117,7 @@ export function PostCard({ post, lang, toggleLike, toggleFollow, quote, detail =
         <MessageCircle size={18} />{post.replies}</Link>
       {!post.wall && <button type="button" className="reaction" aria-label={post.reposted ? t.repostDone : t.repost} disabled={post.reposted || post.deleted}
         onClick={quote}><Repeat2 size={19} />{post.reposts}</button>}
+      {!post.deleted && <Link className="reaction" href={`/chats?post=${post.id}`} aria-label={copy[lang].chat.share} title={copy[lang].chat.share}><Send size={17} /></Link>}
       <span className="reaction view-count" title={t.views}><Eye size={18} /><span className="sr-only">{t.views}</span>{post.views}</span>
     </footer>
   </article>;
@@ -149,8 +151,8 @@ export function RepostEditor({ post, lang, submitted, close }: {
         onChange={value => { id.current = ""; setBody(value); }} />
       {error && <p className="social-error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button type="button" className="social-secondary" onClick={close}>{t.cancel}</button>
-        <button className="social-primary" disabled={busy}>{t.repostVerb}</button>
+        <GlassControl type="button" className="social-secondary" onClick={close}>{t.cancel}</GlassControl>
+        <GlassControl className="social-primary" disabled={busy}>{t.repostVerb}</GlassControl>
       </div>
     </form>
   </Dialog>;
@@ -213,10 +215,10 @@ export function Composer({ lang, hasAvatar, onPublish, wall, avatarRevision }: {
           event.currentTarget.value = "";
         }} />
       </label>
-      <button type="button" className="icon-action" aria-label={t.draw} title={t.draw} disabled={sending || attachments.length >= 4} onClick={() => setDrawing(true)}><Palette size={21} /></button>
-      <button type="button" className="icon-action" aria-label={t.addPoll} title={t.addPoll} aria-pressed={poll !== null}
-        disabled={sending} onClick={() => changePoll(poll ? null : initialPoll)}><ChartNoAxesColumn size={20} /></button>
-      <button className="social-primary" disabled={sending || !ready}>{t.publish}<ArrowUpRight size={16} aria-hidden="true" /></button>
+      <GlassControl type="button" className="icon-action" aria-label={t.draw} title={t.draw} disabled={sending || attachments.length >= 4} onClick={() => setDrawing(true)}><Palette size={21} /></GlassControl>
+      <GlassControl type="button" className="icon-action" aria-label={t.addPoll} title={t.addPoll} aria-pressed={poll !== null}
+        disabled={sending} onClick={() => changePoll(poll ? null : initialPoll)}><ChartNoAxesColumn size={20} /></GlassControl>
+      <GlassControl className="social-primary" disabled={sending || !ready}>{t.publish}<ArrowUpRight size={16} aria-hidden="true" /></GlassControl>
     </div>
     {drawing && <Drawing lang={lang} close={() => setDrawing(false)}
       attach={(file) => { attach([...attachments, file]); setDrawing(false); }} />}

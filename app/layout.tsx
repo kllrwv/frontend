@@ -6,6 +6,7 @@ import "./feed/content.css";
 import "./profile/profile.css";
 import "./feed/discussion.css";
 import "./status/status.css";
+import "./ui/glass.css";
 import { copy } from "./lib/locale";
 import { WelcomeDialog } from "./ui/welcome-dialog";
 export const metadata: Metadata = {

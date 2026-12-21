@@ -1,4 +1,5 @@
 "use client";
+import { GlassControl } from "./glass";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 export function Dialog({ title, close, closeLabel, children, wide = false, className = "" }: {
@@ -17,7 +18,7 @@ export function Dialog({ title, close, closeLabel, children, wide = false, class
     <section>
       <header>
         <h2 id={label}>{title}</h2>
-        <button className="icon-action" type="button" aria-label={closeLabel} onClick={close}><X size={20} /></button>
+        <GlassControl className="icon-action" type="button" aria-label={closeLabel} onClick={close}><X size={20} /></GlassControl>
       </header>
       {children}
     </section>
