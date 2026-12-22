@@ -7,7 +7,7 @@ export type NoticeKind = "follow" | "wall" | "like" | "reply" | "mention";
 export type NoticePreference = NoticeKind | "all" | "sound" | "messages";
 export type Owner = { username: string | null; display_name: string | null; bio: string; has_avatar: boolean };
 export type ProfileView = {
-  id: string; username: string; name: string; bio: string; avatar: boolean; banner: string | null;
+  id: string; username: string; name: string; name_style?: import("../ui/display-name").NameStyle; bio: string; avatar: boolean; banner: string | null;
   verified?: boolean; deleted?: boolean; mine: boolean; followed: boolean; following: number; followers: number; joined: number;
   aliases?: string[];
   last_seen: number | null; can_write: boolean; can_see_likes: boolean; theme: Theme | null;

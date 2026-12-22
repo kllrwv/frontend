@@ -147,3 +147,53 @@
     .settings-panel { @apply border-0 border-t border-solid border-rule pl-0; }
   }
 }
+@layer components {
+  .styled-name {
+    --start: var(--start-dark);
+    --end: var(--end-dark);
+    color: var(--start);
+  }
+  [data-theme="light"] .styled-name { --start: var(--start-light); --end: var(--end-light); }
+  @media (prefers-color-scheme: light) {
+    [data-theme="system"] .styled-name { --start: var(--start-light); --end: var(--end-light); }
+  }
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .styled-name[data-gradient="true"] {
+      background-image: linear-gradient(105deg, var(--start), var(--end));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+  }
+  .styled-name[data-glow="true"] { text-shadow: 0 0 .65em color-mix(in srgb, var(--end) 45%, transparent); }
+  @media (forced-colors: active) {
+    .styled-name[data-gradient], .styled-name[data-glow] { color: inherit; background: none; text-shadow: none; }
+  }
+  .name-editor { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .name-editor legend { padding: 0; font: inherit; }
+  .name-preview {
+    @apply my-2 rounded-2xl bg-field px-4 py-5 text-center text-2xl font-bold tracking-tight;
+    overflow-wrap: anywhere;
+  }
+  .name-modes, .name-presets, .name-colors { display: flex; align-items: center; }
+  .name-modes { @apply gap-1 rounded-full bg-field p-1; }
+  .name-modes button {
+    @apply min-h-10 flex-1 cursor-pointer rounded-full border-0 bg-transparent text-sm font-medium text-muted;
+    padding: 0 3px;
+  }
+  .name-modes button[aria-pressed="true"] { @apply bg-control text-ink shadow-sm; }
+  .name-presets { margin-block: 8px; justify-content: space-between; }
+  .name-presets button {
+    @apply grid h-11 min-w-0 flex-1 cursor-pointer place-items-center border-0 bg-transparent p-0;
+  }
+  .name-presets span { @apply grid size-8 place-items-center rounded-full text-black; }
+  .name-presets button[aria-pressed="true"] span { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+  .name-colors { gap: 8px; flex-wrap: wrap; }
+  .name-colors label { @apply flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl bg-control px-3 text-sm; }
+  .name-colors input { width: 26px; height: 26px; padding: 0; border: none; background: none; cursor: pointer; }
+  .name-colors input::-webkit-color-swatch-wrapper { padding: 0; }
+  .name-colors input::-webkit-color-swatch { border-radius: 50%; border: 1px solid var(--color-rule); }
+  .name-colors input::-moz-color-swatch { border-radius: 50%; border: 1px solid var(--color-rule); }
+}

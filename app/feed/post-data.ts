@@ -4,7 +4,7 @@ import { api, ApiError } from "../lib/api";
 import { copy, type Lang } from "../lib/locale";
 import type { Attachment } from "./media-player";
 import type { Poll, PollDraft } from "./poll";
-export type Author = { id: string; name: string; username: string; avatar: boolean; verified?: boolean };
+export type Author = { id: string; name: string; name_style?: import("../ui/display-name").NameStyle; username: string; avatar: boolean; verified?: boolean };
 export type Preview = { id: string; author: Author; body: string; image: boolean; media?: Attachment[]; poll: Poll | null };
 export type Post = Preview & {
   created_at: number; likes: number; replies: number; reposts: number; views: number;

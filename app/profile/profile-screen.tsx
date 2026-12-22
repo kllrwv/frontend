@@ -6,7 +6,7 @@ import { MessageCircle, Brush, Ellipsis, ImagePlus, Pencil, ShieldBan, Trash2, U
 import { api } from "../lib/api";
 import { Dialog } from "../ui/dialog";
 import { ContentDialog, type Access, type Mode, type Target } from "../ui/moderation";
-import { NameWithBadge } from "../ui/verified";
+import { DisplayName } from "../ui/display-name";
 import { Drawing } from "../feed/drawing";
 import { copy, type Lang } from "../lib/locale";
 import { LinkedText } from "../ui/mentions";
@@ -102,7 +102,7 @@ export function ProfileHead({ data, lang, revision, edit, changed, blocked, acce
         </>}
       </div>
     </div>
-    <h1>{data.verified ? <NameWithBadge name={data.name} lang={lang} size={24} /> : data.name}</h1>
+    <h1><DisplayName user={data} lang={lang} size={24} /></h1>
     <p className="profile-handle">
       <span>@{data.username}</span>
       {!!data.aliases?.length && <>, {t.aliasesAlso}{" "}{data.aliases.map((alias, index) => (

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Send, ArrowUpRight, ChartNoAxesColumn, Ellipsis, Eye, Heart, MessageCircle, Palette, Paperclip, Repeat2, UserRound } from "lucide-react";
 import { ContentDialog, targetsFor, type Mode } from "../ui/moderation";
-import { NameWithBadge } from "../ui/verified";
+import { DisplayName } from "../ui/display-name";
 import { Dialog } from "../ui/dialog";
 import { Drawing } from "./drawing";
 import { copy, type Lang } from "../lib/locale";
@@ -23,7 +23,7 @@ export function PostImage({ id, label, lang }: { id: string; label: string; lang
 export function AuthorLine({ author, lang }: { author: Author; lang: Lang }) {
   return <div className="post-author">
     <Link className="profile-author-link" href={profilePath(author.username)}>
-      {author.verified ? <NameWithBadge name={author.name} lang={lang} /> : author.name}
+      <DisplayName user={author} lang={lang} />
     </Link>
     <span>@{author.username}</span>
   </div>;

@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { Dialog } from "../ui/dialog";
 import { copy, type Lang } from "../lib/locale";
 import { MentionField } from "../ui/mentions";
+import { NameEditor } from "./name-editor";
 import { SecuritySettings } from "./security-settings";
 import { PushSettings } from "./push-settings";
 import { readableError, useResource, type Audience, type Blocked, type NoticePreference, type Owner, type Preferences, type ProfileView, type Theme } from "./profile-data";
@@ -27,8 +28,10 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
   const social = site.social;
   const prefs = useResource<Preferences>("settings/preferences");
   const blockList = useResource<Blocked[]>("settings/blocked");
-  const [section, setSection] = useState<Section>("account");
-  const aliases = useResource<{ username: string; enabled: boolean }[]>(section === "aliases" ? "settings/usernames" : null);
+  const [selected, setSection] = useState<Section>("account");
+  const aliases = useResource<{ username: string; enabled: boolean }[]>("settings/usernames");
+  const hasAliases = aliases.data ? aliases.data.length > 0 : !!user.aliases?.length;
+  const section = selected === "aliases" && !hasAliases ? "account" : selected;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -59,6 +62,7 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
   return <Dialog title={t.settings} close={close} closeLabel={social.close} wide className="profile-settings-dialog">
     <div className="profile-settings">
       <nav aria-label={t.settings}>{(Object.keys(sections) as Section[]).map(key => {
+        if (key === "aliases" && !hasAliases) return null;
         const Icon = sections[key];
         return <button type="button" key={key} aria-pressed={section === key} disabled={busy} onClick={() => {
           setSection(key); setError(""); setFeedback("");
@@ -77,7 +81,6 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
           {aliases.error ? <div><p className="social-error" role="alert">{readableError(lang, aliases.error)}</p>
             <GlassControl type="button" className="social-secondary" onClick={aliases.reload}>{social.retry}</GlassControl></div>
             : !aliases.data ? <p role="status">{site.loading}</p>
-            : !aliases.data.length ? <p className="settings-feedback">{t.aliasesEmpty}</p>
             : <ul className="session-list settings-alias-list">{aliases.data.map(alias => <li key={alias.username}>
               <div>{alias.enabled ? <Link href={`/${encodeURIComponent(alias.username)}`} onNavigate={close}>@{alias.username}</Link> : <span>@{alias.username}</span>}</div>
               <label className="settings-alias-toggle"><span>{alias.enabled ? t.aliasActive : t.aliasInactive}</span>
@@ -154,6 +157,7 @@ function AccountEditor({ user, revision, lang, busy, onSave }: {
   user: ProfileView; revision: number; lang: Lang; busy: boolean; onSave: (form: FormData) => Promise<boolean>;
 }) {
   const t = copy[lang].profiles;
+  const [name, setName] = useState(user.name);
   const [bio, setBio] = useState(user.bio);
   const [file, setFile] = useState<File | null>(null);
   const [remove, setRemove] = useState(false);
@@ -186,7 +190,8 @@ function AccountEditor({ user, revision, lang, busy, onSave }: {
           onClick={() => { setFile(null); setRemove(true); }}>{t.removeAvatar}</button>}
       </div>
     </div>
-    <label className="settings-row">{t.name}<input name="name" defaultValue={user.name} maxLength={80} required disabled={busy} /></label>
+    <label className="settings-row">{t.name}<input name="name" value={name} onChange={event => setName(event.target.value)} maxLength={80} required disabled={busy} /></label>
+    <NameEditor user={user} name={name} lang={lang} busy={busy} />
     <label className="settings-row">{t.username}<input name="username" defaultValue={user.username} minLength={3} maxLength={54} required disabled={busy} /></label>
     <MentionField className="content-field" lang={lang} label={t.bio} name="bio"
       value={bio} onChange={setBio} maxLength={500} rows={4} disabled={busy} />

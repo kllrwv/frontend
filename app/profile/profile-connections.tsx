@@ -6,10 +6,10 @@ import { api } from "../lib/api";
 import { copy, type Lang } from "../lib/locale";
 import { profilePath } from "../lib/paths";
 import { Dialog } from "../ui/dialog";
-import { NameWithBadge } from "../ui/verified";
+import { DisplayName } from "../ui/display-name";
 import { connectionCount, readableError, type ConnectionDirection } from "./profile-data";
 type Connection = {
-  id: string; username: string; name: string; avatar: boolean; verified: boolean;
+  id: string; username: string; name: string; name_style?: import("../ui/display-name").NameStyle; avatar: boolean; verified: boolean;
   mine: boolean; followed: boolean; followers: number;
 };
 type Page = { accounts: Connection[]; next: string | null };
@@ -76,7 +76,7 @@ export function ProfileConnections({ accountId, direction, lang, close, changed 
           <Link className="profile-connection-link" href={profilePath(account.username)} onNavigate={close}>
             <span className="social-avatar">{account.avatar ? <img src={`/api/avatars/${account.id}`} alt="" loading="lazy" /> : <UserRound size={20} aria-hidden="true" />}</span>
             <span className="profile-connection-identity">
-              <strong>{account.verified ? <NameWithBadge name={account.name} lang={lang} /> : account.name}</strong>
+              <strong><DisplayName user={account} lang={lang} /></strong>
               <small>@{account.username} · {number.format(account.followers)} {connectionCount(lang, "followers", account.followers)}</small>
             </span>
           </Link>
