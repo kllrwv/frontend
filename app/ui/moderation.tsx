@@ -48,6 +48,8 @@ export function ContentDialog({ targets, lang, mode, own, close, changed }: {
     {sent ? <><p role="status">{t.reportSent}</p>
       <div className="dialog-actions"><button type="button" className="social-primary" onClick={close}>{t.close}</button></div>
     </> : <form className="settings-form" onSubmit={submit}>
+      {targets[0]?.kind==="direct_chat" && <p>{t.directReportHint}</p>}
+      {(targets[0]?.kind==="group_message"||targets[0]?.kind==="direct_message") && <p>{t.chatReportHint}</p>}
       {targets.length>1 && <label className="content-field">{t.reportKind}
         <select value={index} onChange={event=>setIndex(Number(event.target.value))}>
           {targets.map((target,i)=><option value={i} key={`${target.kind}-${target.part ?? ""}`}>{t.kinds[target.kind]}{target.title ? ` · ${target.title}` : ""}</option>)}

@@ -13,7 +13,7 @@ export type ProfileView = {
   last_seen: number | null; can_write: boolean; can_see_likes: boolean; theme: Theme | null;
 };
 export type Preferences = {
-  theme: Theme; wall_access: Audience; like_access: Audience; message_access: Audience; show_online: boolean;
+  theme: Theme; wall_access: Audience; like_access: Audience; message_access: Audience; group_access: "everyone" | "following" | "nobody"; show_online: boolean;
   notice_preferences: Partial<Record<NoticePreference, boolean>>;
 };
 export type Blocked = { id: string; name: string; username: string };

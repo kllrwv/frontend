@@ -137,8 +137,8 @@ export function Wave({ shell, mode }: { shell: RefObject<HTMLElement | null>; mo
     }
     function center() {
       const compact = narrow.matches;
-      split.target = selection.current === "login" ? (compact ? .86 : .79)
-        : selection.current === "register" ? (compact ? .14 : .21) : .5;
+      split.target = selection.current === "login" ? (compact ? .77 : .79)
+        : selection.current === "register" ? (compact ? .18 : .21) : .5;
       pointerX.target = .5;
       pointerY.target = .5;
       focus.target = selection.current ? 1 : 0;

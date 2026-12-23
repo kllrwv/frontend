@@ -112,6 +112,11 @@ export function ProfileSettings({ user, lang, close, saved, refreshProfile, them
                 {audiences.map(scope => <option key={scope} value={scope}>{t[scope]}</option>)}
               </select>
             </label>)}
+          <label className="settings-row"><div><strong>{t.groupAccess}</strong><p>{t.groupHint}</p></div>
+            <select value={preferences.group_access ?? "following"} disabled={busy} onChange={event=>change("group_access",event.target.value)}>
+              <option value="everyone">{t.everyone}</option><option value="following">{t.groupFollowing}</option><option value="nobody">{t.nobody}</option>
+            </select>
+          </label>
           <label className="settings-row"><div><strong>{t.showOnline}</strong><p>{t.onlineHint}</p></div>
             <input type="checkbox" role="switch" checked={preferences.show_online} disabled={busy}
               onChange={event => change("show_online", event.target.checked)} />
@@ -168,7 +173,7 @@ function AccountEditor({ user, revision, lang, busy, onSave }: {
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  const source = preview || (!remove && user.avatar ? `/api/avatars/${user.id}?v=${revision}` : "");
+  const source = preview || (!remove && user.avatar ? `/api/avatars/${user.id}${revision ? "?v=" + revision : ""}` : "");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

@@ -75,7 +75,7 @@ export function ProfileHead({ data, lang, revision, edit, changed, blocked, acce
     </div>
     <div className="profile-identity">
       <span className="social-avatar profile-avatar">
-        {data.avatar ? <img src={`/api/avatars/${data.id}?v=${revision}`} alt="" /> : <UserRound size={34} />}
+        {data.avatar ? <img src={`/api/avatars/${data.id}${revision ? "?v=" + revision : ""}`} alt="" /> : <UserRound size={34} />}
       </span>
       <div className="profile-actions">
         {data.mine ? <GlassControl type="button" className="social-secondary" onClick={edit}><Pencil size={16} />{t.edit}</GlassControl> : !data.deleted && <>

@@ -1,5 +1,10 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
+import { useRouter } from "next/navigation";
+import { GroupIcon, GroupEditor, GroupInfo, JoinGroup, type Group } from "./groups";
+import { isUuid } from "../lib/paths";
+import { ContentDialog, type Target as ReportTarget } from "../ui/moderation";
+import { BellOff, Users, Flag } from "lucide-react";
 import Link from "next/link";
 import { ArrowDown, ArrowLeft, Check, CheckCheck, CircleDot, MessagesSquare, Search, SquarePen, X } from "lucide-react";
 import { useSession } from "../(social)/session";
@@ -14,14 +19,15 @@ import { ChatMedia, type MediaDetails } from "./media";
 import { voiceNote } from "./voice-player";
 import { Composer } from "./composer";
 import "./chats.css";
-type Person = { id: string; name: string; verified: boolean; avatar: boolean; username: string; mine?: boolean; deleted?: boolean; allowed: boolean; last?: number };
-export type Message = { id: number; mine: boolean; seen: boolean; request: string; sent: number; localFile?:File; parent?: {mine:boolean; text:string; post?:string; round:boolean}; body: MediaDetails & { reply?: number; reactions?: string[]; edited?:boolean; text: string; post?: string } };
+type Person = { can_report?:boolean; id: string; name: string; verified: boolean; avatar: boolean; username: string; mine?: boolean; deleted?: boolean; allowed: boolean; last?: number };
+export type Message = { author?:string; username?:string; sender?:string; moderator?:boolean; id: number; mine: boolean; seen: boolean; request: string; sent: number; localFile?:File; parent?: {name?:string; mine:boolean; text:string; post?:string; round:boolean}; body: MediaDetails & { reply?: number; reactions?: string[]; edited?:boolean; text: string; post?: string } };
 type Entry = { peer: Person; last: Message; unread: number };
-type Page = { peer: Person; messages: Message[]; more: boolean };
+type GroupEntry = {peer:Group;last:Message|null;created:number;unread:number};
+type Page = { peer: Person | Group; messages: Message[]; more: boolean };
 function Avatar({ user }: { user: Person }) {
   return <span className="social-avatar" aria-hidden>{user.avatar ? <img src={`/api/avatars/${user.id}`} alt="" /> : Array.from(user.name)[0]}</span>;
 }
-function Label({ user }: { user: Person }) {
+function Label({ user }: { user: Pick<Person,"name"|"verified"> }) {
   const { lang } = useSession();
   return <strong><span>{user.name}</span>{user.verified && <Verified lang={lang} size={16} />}</strong>;
 }
@@ -34,7 +40,7 @@ export function Shared({ id }: { id: string }) {
     <span>{data.body || t.post}</span></Link>;
 }
 function Media({ item }: { item: Message }) {
-  return <ChatMedia source={item.id>0?"/api/chats/media/"+item.id:undefined} file={item.localFile} details={item.body}/>;
+  return <ChatMedia source={item.id>0?"/api/chats/"+(item.sender?"groups/":"")+"media/"+item.id:undefined} file={item.localFile} details={item.body}/>;
 }
 export default function Chats({ peer, post, refresh }: { peer?: string; post?: string; refresh: () => void }) {
   const { lang } = useSession();
@@ -46,6 +52,10 @@ export default function Chats({ peer, post, refresh }: { peer?: string; post?: s
   const [offline, disconnected] = useState(false);
   const [term, setTerm] = useState("");
   const [query, search] = useState("");
+  const router=useRouter();
+  const g=copy[lang].groups;
+  const [creating,create]=useState(false);
+  const groups=useResource<GroupEntry[]>(query ? null : "chats/groups");
   const [writing, compose] = useState(false);
   const [unread, filter] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -57,11 +67,12 @@ export default function Chats({ peer, post, refresh }: { peer?: string; post?: s
   useEffect(() => { setTerm(""); compose(false); filter(false); }, [peer]);
   function reload() {
     inbox.reload();
+    groups.reload();
     refresh();
     update(n => n + 1);
   }
   useEffect(() => {
-    function online() { disconnected(false); inbox.reload(); update(n => n+1); }
+    function online() { disconnected(false); inbox.reload(); groups.reload(); update(n => n+1); }
     function offline() { disconnected(true); }
     window.addEventListener("kw-chats",online);
     window.addEventListener("kw-disconnected",offline);
@@ -71,7 +82,7 @@ export default function Chats({ peer, post, refresh }: { peer?: string; post?: s
       window.removeEventListener("kw-disconnected",offline);
       window.removeEventListener("focus",online);
     };
-  }, [inbox.reload, refresh]);
+  }, [inbox.reload, groups.reload, refresh]);
   const entries = (inbox.error ? [] : inbox.data ?? []).filter(e => (!unread || e.unread) && !writing && (!query || [e.peer.name, "@"+e.peer.username, e.last.body.text].some(v => v.toLowerCase().includes(query.toLowerCase()))));
   const results = unread ? [] : people.data?.people.filter(p => !p.mine && !p.deleted && !entries.some(e => e.peer.id === p.id)) ?? [];
   function row(p: Person, e?: Entry) {
@@ -82,9 +93,28 @@ export default function Chats({ peer, post, refresh }: { peer?: string; post?: s
       {e && <aside><time>{new Date(e.last.sent * 1000).toLocaleDateString(lang,{day:"numeric",month:"short"})}</time>{e.unread > 0 ? <b>{e.unread}</b> : e.last.mine && (e.last.seen ? <CheckCheck size={16} /> : <Check size={16} />)}</aside>}
     </Link>;
   }
-  return <section className="dm">
+  function groupRow(e:GroupEntry) {
+    const p=e.peer, body=e.last?.body;
+    const description=body?.text || (body?.post?t.post:body?.round?t.round:body&&voiceNote(body)?t.voice:body?.mime?t.media:"");
+    return <Link key={p.id} href={`/chats?group=${p.id}${post?"&post="+post:""}`} className="dm-contact" aria-current={peer==="groups/"+p.id?"page":undefined}>
+      <GroupIcon room={p} name={p.name} open={p.public}/><div><strong><span>{p.name}</span>{p.verified&&<Verified lang={lang} size={16}/>}{p.muted&&<BellOff size={14}/>}</strong>
+      <span>{p.requests?g.requests+" · "+p.requests:e.last?(e.last.mine?t.you:e.last.author)+" · "+description:g.members+" · "+p.count}</span></div>
+      {p.allowed&&<aside><time>{new Date((e.last?.sent??e.created)*1000).toLocaleDateString(lang,{day:"numeric",month:"short"})}</time>{e.unread>0&&<b data-muted={p.muted}>{e.unread}</b>}</aside>}
+    </Link>;
+  }
+  const rooms=groups.error?[]:groups.data??[];
+  const conversations=[
+    ...entries.map(e=>({time:e.last.sent,node:row(e.peer,e)})),
+    ...rooms.filter(e=>e.peer.allowed&&!writing&&(!unread||e.unread)).map(e=>({time:e.last?.sent??e.created,node:groupRow(e)}))
+  ].sort((a,b)=>b.time-a.time);
+  const [report,setReport]=useState<ReportTarget>();
+  return <>
+    {report&&<ContentDialog lang={lang} targets={[report]} mode="report" close={()=>setReport(undefined)}/>}
+    <section className="dm">
+    {creating&&<GroupEditor close={()=>create(false)} saved={id=>{reload();router.push("/chats?group="+id+(post?"&post="+post:""));}}/>}
     <aside className="dm-list">
       <header><h1>{writing ? t.new : t.title}</h1>
+        <button aria-label={g.new} title={g.new} onClick={()=>create(true)}><Users/></button>
         <button aria-pressed={unread} title={unread ? t.all : t.unread} aria-label={unread ? t.all : t.unread} onClick={() => { filter(!unread); compose(false); setTerm(""); }}><CircleDot /></button>
         <button aria-label={writing ? copy[lang].social.close : t.new} onClick={() => { compose(!writing); filter(false); setTerm(""); input.current?.focus(); }}>{writing ? <X /> : <SquarePen />}</button>
       </header>
@@ -93,22 +123,23 @@ export default function Chats({ peer, post, refresh }: { peer?: string; post?: s
       {offline && <p role="status">{t.offline}</p>}
       {unread && <p>{t.unread}</p>}
       <div className="dm-scroll">
-        {entries.map(e => row(e.peer,e))}
+        {writing&&<button className="group-new" onClick={()=>create(true)}><Users/>{g.new}</button>}
+        {conversations.map(c=>c.node)}
         {results.map(p => row(p))}
-        {(inbox.error || people.error) ? <p role="alert">{readableError(lang,inbox.error || people.error)}</p> : !entries.length && !results.length && <p>{!inbox.data ? copy[lang].loading : t.none}</p>}
+        {(inbox.error || people.error || groups.error) ? <p role="alert">{readableError(lang,inbox.error || people.error || groups.error)}</p> : !conversations.length && !results.length && !writing && <p>{!inbox.data ? copy[lang].loading : t.none}</p>}
       </div>
     </aside>
-    {peer ? <Thread key={peer} peer={peer} post={post} discard={() => setRemoved(post)} revision={revision} reload={reload} /> :
-      <div className="dm-idle"><MessagesSquare size={34} /><b>{post ? t.shareTo : t.choose}</b>{post ? <Shared id={post} /> : <span>{t.hint}</span>}</div>}
-  </section>;
+    {peer ? <Thread key={peer} peer={peer} post={post} discard={() => setRemoved(post)} revision={revision} reload={reload} report={setReport} /> :
+      <div className="dm-idle"><MessagesSquare size={34} /><b>{post ? t.shareTo : t.choose}</b>{post ? <Shared id={post} /> : <button className="group-new" onClick={()=>create(true)}><Users/>{g.new}</button>}</div>}
+  </section></>;
 }
-function Thread({ peer, post, revision, reload, discard }: { discard: () => void; peer: string; post?: string; revision: number; reload: () => void }) {
+function Thread({ peer, post, revision, reload, discard, report }: { report:(target:ReportTarget)=>void; discard: () => void; peer: string; post?: string; revision: number; reload: () => void }) {
   const { lang } = useSession();
   const t = copy[lang].chat;
   const [info, show] = useState(false);
   useEffect(() => {
     function close(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
       if (info) show(false);
       else search(null);
     }
@@ -124,6 +155,10 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const path = "chats/" + peer;
+  const router=useRouter();
+  const group=peer.startsWith("groups/");
+  const g=copy[lang].groups;
+  const invite=group && !peer.startsWith("groups/address/") && typeof window!=="undefined" && isUuid(location.hash.slice(1)) ? location.hash.slice(1) : undefined;
   const [target,select] = useState<Target>();
   const [count,expand] = useState(50);
   const [destination,jump] = useState<number>();
@@ -153,9 +188,9 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
   useEffect(() => {
     const request = new AbortController();
     async function load() {
-      const result = await api<Page>(path+"?count="+count,undefined,request.signal);
+      const result = await api<Page>(path+"?count="+count,undefined,request.signal,invite);
       while (result.more && result.messages.length < count) {
-        const earlier = await api<Page>(path+"?before="+result.messages[0].id+"&count="+(count-result.messages.length),undefined,request.signal);
+        const earlier = await api<Page>(path+"?before="+result.messages[0].id+"&count="+(count-result.messages.length),undefined,request.signal,invite);
         result.messages.unshift(...earlier.messages);
         result.more = earlier.more;
       }
@@ -164,6 +199,11 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
     load().then(result => {
       if (request.signal.aborted) return;
       fail("");
+      if(peer.startsWith("groups/address/") && result.peer.allowed) {
+        router.replace("/chats?group="+result.peer.id);
+        return;
+      }
+      if (invite && result.peer.allowed) history.replaceState(history.state,"",location.pathname+location.search);
       setPage(result);
       setBusy(false);
       select(current => current && result.messages.some(m => m.id === current.item.id) ? current : undefined);
@@ -175,7 +215,7 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
       }
     });
     return () => request.abort();
-  }, [path,revision,lang,count]);
+  }, [path,revision,lang,count,invite,peer,router]);
   async function earlier() {
     if (!page || busy) return;
     setBusy(true);
@@ -205,13 +245,14 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
   const user = page?.peer;
   const back = <Link className="dm-back" href="/chats" aria-label={t.back}><ArrowLeft /></Link>;
   if (!page || !user) return <div className="dm-idle dm-loading">{back}{error || copy[lang].loading}</div>;
-  const status = user.last && Date.now()/1000-user.last < 120 ? t.online : "@"+user.username;
+  if ("count" in user && !user.allowed) return <div className="dm-idle dm-loading">{back}<JoinGroup room={user} invite={invite} refresh={reload}/></div>;
+  const status = "count" in user ? user.requests ? g.requests+" · "+user.requests : (user.public?g.public:g.private)+" · "+g.members+" · "+user.count : user.last && Date.now()/1000-user.last < 120 ? t.online : "@"+user.username;
   const messages = [...page.messages, ...pending.filter(p => !page.messages.some(m => m.mine && m.request === p.request))].filter(m => !query || m.body.text.toLowerCase().includes(query.toLowerCase()));
   function date(m: Message) { return new Date(m.sent*1000).toLocaleDateString(lang,{month:"long",day:"numeric",year:"numeric"}); }
   const files = page.messages.filter(m => m.body.mime).reverse();
   return <>
     <div className="dm-thread">
-      <header>{back}<button className="dm-name" onClick={() => show(!info)} aria-expanded={info}><Avatar user={user} /><div><Label user={user} /><span>{status}</span></div></button>
+      <header>{back}<button className="dm-name" onClick={() => show(!info)} aria-expanded={info}>{"count" in user?<GroupIcon room={user} name={user.name} open={user.public}/>:<Avatar user={user} />}<div><Label user={user} /><span>{status}</span></div></button>
         <button aria-label={t.search} onClick={() => search(query === null ? "" : null)}>{query === null ? <Search /> : <X />}</button></header>
       {query !== null && <label><Search size={17}/><input autoFocus type="search" placeholder={t.search} value={query} onChange={e => search(e.target.value)} /></label>}
       <div className="dm-scroll" ref={scroller} onScroll={e => {
@@ -221,10 +262,10 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
       }}>
         <div className="dm-log">
           {page.more && <button className="dm-day" disabled={busy} onClick={earlier}>{t.earlier}</button>}
-          {!messages.length && <span className="dm-day">{query ? t.none : t.start}</span>}
-          {messages.map((m,i) => <Fragment key={m.request+String(m.mine)}>
+          {!messages.length && <span className="dm-day">{query ? t.none : group ? g.start : t.start}</span>}
+          {messages.map((m,i) => <Fragment key={m.id || m.request}>
             {(!i || date(messages[i-1]) !== date(m)) && <time className="dm-day">{date(m)}</time>}
-            <Bubble jump={jump} item={m} name={user.name} allowed={user.allowed} select={select} change={data => void change(m.id,data)}>
+            <Bubble report={()=>report({kind:group?"group_message":"direct_message",id:String(m.id)})} jump={jump} item={"role" in user?{...m,moderator:user.role==="owner"||user.role==="admin"}:m} name={user.name} allowed={user.allowed} select={select} change={data => void change(m.id,data)}>
               {m.body.post && <Shared id={m.body.post} />}
               {m.body.mime && <Media item={m} />}
             </Bubble>
@@ -241,8 +282,9 @@ function Thread({ peer, post, revision, reload, discard }: { discard: () => void
         setPending([]);
       }} /> : <p>{t.restricted}</p>}
     </div>
-    {info && <aside className="dm-info"><header><b>{t.info}</b><button aria-label={copy[lang].social.close} onClick={() => show(false)}><X /></button></header>
-      <Link href={profilePath(user.username)} title={t.profile}><Avatar user={user} /><Label user={user} />@{user.username}</Link>
+    {info && <aside className="dm-info"><header><b>{group?g.info:t.info}</b><button aria-label={copy[lang].social.close} onClick={() => show(false)}><X /></button></header>
+      {"count" in user?<GroupInfo report={()=>report({kind:"group",id:user.id})} room={user} refresh={reload} revision={revision}/>:<Link href={profilePath(user.username)} title={t.profile}><Avatar user={user} /><Label user={user} />@{user.username}</Link>}
+      {!("count" in user)&&(user.can_report??page.messages.some(m=>!m.mine))&&<div className="group-tools"><button className="group-danger" onClick={()=>report({kind:"direct_chat",id:user.id})}><Flag/>{copy[lang].admin.reportDirect}</button></div>}
       <h2>{t.media}</h2>
       {!files.length && <p>{t.empty}</p>}
       <div className="dm-gallery">{files.map(m => <Media key={m.id} item={m} />)}</div>

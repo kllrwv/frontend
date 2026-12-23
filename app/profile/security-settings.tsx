@@ -101,10 +101,11 @@ export function SecuritySettings({ lang }: { lang: Lang }) {
   </div>;
   if (!info.data) return <p role="status">{site.loading}</p>;
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "short", timeStyle: "short" });
+  const linkingPhone = info.data.phone_linked === false;
   const phone = info.data.phone_tail ? `•••• ${info.data.phone_tail}` :
-    info.data.phone_linked === false ? t.contactNotLinked : t.phoneLinked;
+    linkingPhone ? t.contactNotLinked : t.phoneLinked;
   const rows = [
-    { kind: "phone", label: t.phone, value: phone, action: t.changePhone },
+    { kind: "phone", label: t.phone, value: phone, action: linkingPhone ? t.linkPhone : t.changePhone },
     { kind: "email", label: t.email, value: info.data.email ?? t.contactNotLinked, action: t.changeEmail },
     { kind: "password", label: t.password, value: null, action: t.changePassword },
   ] as const;
@@ -116,7 +117,7 @@ export function SecuritySettings({ lang }: { lang: Lang }) {
     </div>)}
     {mode && <form className="settings-form" key={challenge?.kind ?? mode} onSubmit={submit}>
       {challenge?.kind === "phone" ? <>
-        <p>{t.waitPhone}</p>
+        <p>{linkingPhone ? t.waitLinkPhone : t.waitPhone}</p>
         <a className="social-primary no-underline" href={challenge.url} target="_blank" rel="noopener noreferrer">{t.openTelegram}</a>
       </> : <>
         {challenge?.kind === "email" ? <label className="content-field">{t.emailCode}
@@ -128,7 +129,7 @@ export function SecuritySettings({ lang }: { lang: Lang }) {
             <label className="content-field">{t.newPassword}<input type="password" name="new_password" required minLength={10} maxLength={512} autoComplete="new-password" /></label>
             <label className="content-field">{t.repeatPassword}<input type="password" name="confirmation" required minLength={10} maxLength={512} autoComplete="new-password" /></label>
           </>}
-          {mode !== "password" && <p>{t.retireContact}</p>}
+          {mode !== "password" && <p>{mode === "phone" && linkingPhone ? t.linkPhoneHint : t.retireContact}</p>}
         </>}
         <button className="social-primary" disabled={busy}>{mode === "email" && !challenge ? t.sendCode : t.confirm}</button>
       </>}

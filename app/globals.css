@@ -340,13 +340,16 @@ h1, p { margin: 0; }
   .shell.inside { background: radial-gradient(ellipse at 18% 100%, #343434, transparent 55%), #101010; }
   .shell::after { inset: .45rem; border-radius: 18px; }
   .masthead { padding-top: 19px; }
-  .panels {
+  .shell:not(.inside) {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, var(--split)) minmax(0, 1fr);
-    height: calc(max(585px, 100svh) + var(--wave-focus) * (max(785px, 100svh) - max(585px, 100svh)));
+    grid-template-rows: minmax(min-content, var(--split)) 1fr auto;
+    min-height: calc(max(585px, 100svh) + var(--wave-focus) * (max(785px, 100svh) - max(585px, 100svh)));
   }
+  .panels { display: contents; }
+  .shell:not(.inside) .auth-footer { position: static; padding: 0 var(--gutter) max(16px, env(safe-area-inset-bottom)); }
   .panel { padding: 18px 22px; }
-  .panel-register { padding-bottom: 108px; }
+  .panel-register { padding-bottom: 12px; }
   .panel-login .choice { margin-top: calc(52px - 15px * var(--wave-focus)); }
   .choice-label {
     --choice-size: clamp(3.05rem, 11.5vw, 5.5rem);

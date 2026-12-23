@@ -181,7 +181,7 @@ export function Composer({ target, reset, peer, post, queue, finish, discard }: 
     if (mounted.current) { fail(t.recordUnsupported); ask(false); }
   }
   function clearPost() {
-    window.history.replaceState(null,"","/chats?with="+peer);
+    window.history.replaceState(null,"",peer.startsWith("groups/")?"/chats?group="+peer.slice(7):"/chats?with="+peer);
     discard();
   }
   const share = editing ? undefined : post;

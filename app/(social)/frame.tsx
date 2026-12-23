@@ -27,13 +27,14 @@ function NavigationFrame({ children }: { children: ReactNode }) {
   const badge = useNotificationBadge();
   const pathname = usePathname();
   const query = useSearchParams();
-  const chatting = pathname === "/chats";
-  const peer = query.get("with");
+  const groupLink = pathname.startsWith("/group/");
+  const chatting = pathname === "/chats" || groupLink;
+  const peer = query.get("group") || query.get("with");
   const profile = profilePath(session.profile.username);
   const legacy = pathname === "/" ? query.get("profile")?.replace(/^@/, "") : null;
   const handle = pathname.split("/")[1];
   const ownProfile = pathname.split("/").length === 2 && (handle === profile.slice(1) || handle === profile.slice(2) || handle === `@${session.profile.username}` || handle === session.profile.username);
-  const active = ownProfile || legacy === "me" || legacy === session.profile.username ? profile : pathname === "/" && !legacy ? "/" : ["/chats","/search","/notifications"].includes(pathname) ? pathname : null;
+  const active = groupLink ? "/chats" : ownProfile || legacy === "me" || legacy === session.profile.username ? profile : pathname === "/" && !legacy ? "/" : ["/chats","/search","/notifications"].includes(pathname) ? pathname : null;
   const items = [
     { href:"/", icon:LayoutList, text:site.feed },
     { href:"/chats", icon:MessagesSquare, text:site.chat.title, count:badge.chats },
@@ -42,7 +43,7 @@ function NavigationFrame({ children }: { children: ReactNode }) {
     { href:profile, icon:UserRound, text:p.profile },
   ];
   return <BadgeContext.Provider value={badge}>
-    <main className={chatting ? "social-shell with-chats" + (peer && isUuid(peer) ? " in-thread" : "") : "social-shell"} data-theme={session.theme}>
+    <main className={chatting ? "social-shell with-chats" + (groupLink || (peer && isUuid(peer)) ? " in-thread" : "") : "social-shell"} data-theme={session.theme}>
       <aside className="social-side">
         <Link href="/" className="social-wordmark"><img src="/logo.svg" alt="" width={29} height={29} /><span>{site.feedBrand}</span></Link>
         <GlassNavigation label={t.navigation} value={active}>

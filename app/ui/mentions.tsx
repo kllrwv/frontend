@@ -8,8 +8,11 @@ const mentionPattern = /(?<![\p{L}\p{N}_@-])(@[a-zа-яё0-9_-]{3,54})(?![\p{L}\
 const fragmentPattern = /(?<![\p{L}\p{N}_@-])@([a-zа-яё0-9_-]{1,54})$/iu;
 const fragmentTail = /^[a-zа-яё0-9_-]*/iu;
 const hashtagPattern = /(?<![\p{L}\p{N}_#])(#(?:[\p{L}\p{N}_]{1,54}))(?![\p{L}\p{N}_])/gu;
-export function LinkedText({ value, linkTags = false }: { value: string; linkTags?: boolean }) {
-  const pattern = linkTags ? new RegExp(`${mentionPattern.source}|${hashtagPattern.source}`, "giu") : mentionPattern;
+const groupPattern = /(?<![\p{L}\p{N}_@.\/-])(?:https:\/\/)?killerwave\.xyz\/group\/[a-z0-9][a-z0-9_-]{2,31}(?![\p{L}\p{N}_\/-])/giu;
+const profileLinks = new RegExp(`${groupPattern.source}|${mentionPattern.source}`, "giu");
+const postLinks = new RegExp(`${profileLinks.source}|${hashtagPattern.source}`, "giu");
+export function LinkedText({ value, linkTags = false, groupsOnly = false }: { value: string; linkTags?: boolean; groupsOnly?: boolean }) {
+  const pattern = groupsOnly ? groupPattern : linkTags ? postLinks : profileLinks;
   const pieces = [];
   let offset = 0;
   for (const match of value.matchAll(pattern)) {
@@ -17,7 +20,9 @@ export function LinkedText({ value, linkTags = false }: { value: string; linkTag
     const start = match.index;
     pieces.push(value.slice(offset, start));
     const target = label.toLowerCase();
-    if (label.startsWith("#")) {
+    if (target.includes("/group/")) {
+      pieces.push(<Link key={start} className="inline-mention" prefetch={false} href={target.slice(target.indexOf("/group/"))}>{label}</Link>);
+    } else if (label.startsWith("#")) {
       pieces.push(<Link key={start} className="inline-hashtag" href={tagPath(target.slice(1))}>{label}</Link>);
     } else {
       pieces.push(<Link key={start} className="inline-mention" href={profilePath(target)}>{label}</Link>);

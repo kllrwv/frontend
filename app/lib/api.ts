@@ -1,10 +1,11 @@
 export class ApiError extends Error {}
-export async function api<T>(path: string, body?: object | FormData, signal?: AbortSignal): Promise<T> {
+export async function api<T>(path: string, body?: object | FormData, signal?: AbortSignal, invite?: string): Promise<T> {
   const multipart = body instanceof FormData;
   const response = await fetch("/api/" + path, {
     method: body === undefined ? "GET" : "POST",
     ...(body === undefined || multipart ? {} : { headers: { "Content-Type": "application/json" } }),
     body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+    ...(invite ? { headers: { "x-group-invite": invite } } : {}),
     cache: "no-store",
     signal,
   }).catch(() => { throw new ApiError("unavailable"); });
